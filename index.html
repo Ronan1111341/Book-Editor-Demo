@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StoryForge · AI story director demo</title>
+<meta name="description" content="StoryForge: an AI story director that breaks a draft into scenes, beats and shots, then works through them with you. Demo with a made-up story.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="StoryForge · AI story director demo">
+<meta property="og:description" content="An AI story director that breaks a draft into scenes, beats and shots, then works through them with you.">
+<meta property="og:url" content="https://ronan1111341.github.io/Book-Editor-Demo/">
+<meta property="og:image" content="https://ronan1111341.github.io/Book-Editor-Demo/docs/social-preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ronan1111341.github.io/Book-Editor-Demo/docs/social-preview.jpg">
+<link rel="stylesheet" href="style.css">
+<style>
+.director-panel__avatar{display:grid;place-items:center;font-family:var(--font-heading);font-size:1.4rem;color:var(--accent-amber);background:radial-gradient(circle at 35% 30%,#3a2c1a,#161d26)}
+.beats-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.frame-card,.beat-card{cursor:pointer}
+.stage-section__sub{font-size:var(--text-xs);color:var(--text-muted);text-transform:uppercase;letter-spacing:.1em;margin-left:var(--space-2);font-family:var(--font-body)}
+.sub-card__media{position:relative}
+.sub-card__num{position:absolute;top:8px;left:8px;background:rgba(11,15,20,.75);color:var(--accent-amber);font-size:var(--text-xs);font-weight:600;padding:1px 7px;border-radius:var(--radius-pill)}
+.passage-line{display:block}
+.foot{padding:0 var(--space-6) var(--space-6);font-size:var(--text-xs);color:var(--text-muted)}
+.hidden{display:none}
+.stage.focus-f .frame-card:not(.is-selected),.stage.focus-b .beat-card:not(.is-selected){display:none}
+.stage-section__title{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-2)}
+.back{margin-left:auto;font-family:var(--font-body);font-size:var(--text-xs);color:var(--accent-amber);border:1px solid var(--accent-amber-border);border-radius:var(--radius-pill);padding:2px 10px}
+.back:hover{background:var(--accent-amber-soft)}
+@media (max-width:760px){.passage-panel{display:none}}
+.stage.focus-f{gap:var(--space-2)}
+.stage.focus-f #framesTitle,.stage.focus-b #beatsTitle,.back{display:none!important}
+.stage.focus-f .frames-row,.stage.focus-b .beats-grid{display:block;padding:0}
+.stage.focus-f .frame-card.is-selected,.stage.focus-b .beat-card.is-selected{position:relative;width:100%;transform:none;box-shadow:0 6px 14px rgba(0,0,0,.5),0 0 0 1px var(--accent-amber)}
+.stage.focus-b .beat-card.is-selected{width:calc(100% - 16px);margin:0 8px}
+.stage.focus-f .frame-card.is-selected .frame-card__media,.stage.focus-b .beat-card.is-selected .beat-card__media{aspect-ratio:auto;height:52px}
+.stage.focus-f .frame-card.is-selected .frame-card__body,.stage.focus-b .beat-card.is-selected .beat-card__body{position:absolute;inset:0;display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:0 14px;background:linear-gradient(90deg,rgba(11,15,20,.9),rgba(11,15,20,.35))}
+.stage.focus-f .frame-card.is-selected .frame-card__title,.stage.focus-b .beat-card.is-selected .beat-card__title{font-size:var(--text-lg)}
+.stage.focus-b .beat-card.is-selected .beat-card__meta{display:none}
+.stage.focus-f .frame-card.is-selected .frame-card__body::after,.stage.focus-b .beat-card.is-selected .beat-card__body::after{content:'↩ back';font-size:var(--text-xs);color:var(--accent-amber)}
+
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(60% 50% at 70% 0%,var(--glow,#e8a85a22),transparent 70%),radial-gradient(120% 90% at 50% 50%,transparent 55%,#000a 100%);transition:background 1.2s}
+body::after{content:'';position:fixed;inset:-50%;pointer-events:none;z-index:3;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(4) infinite}
+@keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-1%,3%)}}
+#rain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.35}
+.app-shell{position:relative;z-index:2}
+.topbar{background:linear-gradient(180deg,#11161dee,#11161dcc);backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
+.frame-card__img{animation:kb 14s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.09) translate(-1.5%,-1%)}}
+.deal{opacity:0;animation:deal .6s var(--ease-cinematic) forwards}
+@keyframes deal{from{opacity:0;transform:translateY(28px) rotate(-2.5deg) scale(.94)}to{opacity:1;transform:none}}
+.frame-card,.beat-card,.sub-card{position:relative}
+.frame-card::after,.beat-card::after,.sub-card::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#fff2 45%,transparent 60%);transform:translateX(-120%);transition:transform .9s var(--ease-cinematic)}
+.frame-card:hover::after,.beat-card:hover::after,.sub-card:hover::after{transform:translateX(120%)}
+.beat-card.is-selected,.frame-card.is-selected{box-shadow:0 0 0 1px var(--accent-amber),0 0 34px -6px var(--glow-strong,#e8a85a88)!important}
+.sub-card{cursor:zoom-in}
+.sub-card:hover .sub-card__img{transform:scale(1.06)}
+.caret{display:inline-block;width:7px;height:1em;background:var(--accent-amber);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.director-panel__line{opacity:1;transform:none;animation:none}
+.director-panel__avatar{box-shadow:0 0 0 0 #e8a85a66;animation:ring 2.6s infinite}
+@keyframes ring{70%{box-shadow:0 0 0 10px #e8a85a00}100%{box-shadow:0 0 0 0 #e8a85a00}}
+#lb{position:fixed;inset:0;z-index:20;background:#05080bf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;opacity:0;pointer-events:none;transition:opacity .35s}
+#lb.on{opacity:1;pointer-events:auto}
+#lb img{max-width:min(1100px,100%);max-height:70vh;border-radius:var(--radius-lg);box-shadow:0 30px 80px #000;transform:scale(.94);transition:transform .5s var(--ease-cinematic)}
+#lb.on img{transform:none}
+#lbCap{text-align:center;max-width:640px}
+#lbCap b{display:block;font-family:var(--font-heading);font-size:var(--text-2xl);font-weight:400}
+#lbCap span{color:var(--text-secondary);font-size:var(--text-sm)}
+#lbCap i{display:block;color:var(--accent-amber);font-style:normal;font-size:var(--text-xs);letter-spacing:.1em;margin-bottom:4px}
+.lbnav{display:flex;gap:10px}
+</style></head>
+<body><canvas id="rain"></canvas><div id="lb"><img id="lbImg" alt=""><div id="lbCap"></div><div class="lbnav"><button class="btn btn--ghost" id="lbP">‹ Prev</button><button class="btn btn--ghost" id="lbX">Close</button><button class="btn btn--primary" id="lbN">Next ›</button></div></div><div class="app-shell">
+<header class="topbar">
+ <div class="topbar__brand-group"><span class="topbar__brand">StoryForge<span class="topbar__brand-dot">.</span></span><span class="topbar__divider"></span><span class="topbar__story-title">The Lighthouse · Chapter 1</span></div>
+ <div class="topbar__actions"><button class="btn btn--ghost" data-act="tidy">Tidy</button><button class="btn btn--ghost" data-act="ask">Ask me</button><button class="btn btn--primary" data-act="write">Write it</button></div>
+</header>
+<main class="workspace">
+ <aside class="sidebar">
+  <section class="director-panel">
+   <div class="director-panel__header"><div class="director-panel__avatar">D</div><div class="director-panel__meta"><span class="director-panel__name">The Director</span><span class="director-panel__role">Story breakdown</span></div></div>
+   <div class="director-panel__note" id="note"></div>
+   <div class="director-panel__loading hidden" id="loading"><span class="director-panel__pulse"></span><span id="loadtxt">Breaking down…</span></div>
+  </section>
+  <section class="passage-panel"><div class="passage-panel__label">Passage</div><div class="passage-panel__body" id="passage"></div></section>
+ </aside>
+ <section class="stage" id="stage">
+  <div><h2 class="stage-section__title" id="framesTitle">Frames <span class="stage-section__sub">Pick a scene</span><button class="back hidden" id="backF" data-back="f">All frames</button></h2><div class="frames-row" id="frames"></div></div>
+  <div class="collapsible-group" id="beatsWrap"><div class="collapsible-group__inner"><h2 class="stage-section__title" id="beatsTitle">Beats <span class="stage-section__sub" id="beatsSub"></span><button class="back hidden" id="backB" data-back="b">All beats</button></h2><div class="beats-grid" id="beats"></div></div></div>
+  <div class="collapsible-group" id="subsWrap"><div class="collapsible-group__inner"><h2 class="stage-section__title">Shots <span class="stage-section__sub" id="subsSub"></span></h2><div class="subcards-grid" id="subs"></div></div></div>
+ </section>
+</main>
+<p class="foot">StoryForge demo with a made-up story and sample data.</p>
+</div>
+<script>
+const I=n=>`img/${n}.jpg`;
+const F=[
+{t:"The storm reaches the lighthouse",img:"m_tower",say:["A storm hits the lighthouse on Mara's last night alone.","I found four beats. The lamp failing is the turn.","Pick a beat to break it into shots."],c:[
+ {t:"Waves climb the rocks",m:"Dread",s:"Establishing",img:"A1",line:"The sea came over the rocks like something alive.",tip:"Open wide and hold. Let the storm be the first character.",d:[["A0","Wide: the tower on its cliff","Clouds low, lamp still burning"],["A1","Spray over the railing","Waves hit the base hard"],["A2","The beam sweeps the water","The last calm before it fails"]]},
+ {t:"Mara braces the door",m:"Tension",s:"Medium shot",img:"A5",line:"Mara threw her weight against the door and slid the bolt home.",tip:"Cut fast here. Hands, boots, then her face.",d:[["A3","Hands on the iron bolt","Rust, wet wood, white knuckles"],["A4","Boots in the flooded doorway","Low angle, fast cut"],["A5","Shoulder to the door","She wins, for now"]]},
+ {t:"She lights the spare lantern",m:"Calm",s:"Close-up",img:"m_match",line:"Her hands shook, but the match caught on the third try.",tip:"A breath before the bad news. Keep it quiet and warm.",d:[["A6","The match flares","Warm light on her face"],["A7","The lantern is lit","Her eyes go to the stairs"],["A8","The keeper's log, open","Tells us she's alone"]]},
+ {t:"The lamp above sputters out",m:"Dread",s:"Insert",img:"m_lens",line:"High above, the great lamp flickered and went dark.",tip:"This is the turn. End the frame on silence.",d:[["A9","The dome from below","One weak glow left"],["A10","The clockwork stalls","A last tick, then nothing"],["A11","The lamp room goes black","Only rain on the glass"]]}]},
+{t:"A ship in the dark",img:"B4",say:["Now there's someone out there who needs the light.","Three beats: see it, fear it, remember her father.","The note gives her the answer."],c:[
+ {t:"A distant mast light",m:"Tension",s:"Wide",img:"D0",line:"Out past the reef, a single light rose and fell with the swell.",tip:"Make the light tiny. The audience should search for it.",d:[["B0","A speck of light at sea","Is it really there?"],["B1","Closer, waves between","It dips, then comes back"],["B2","She sees it from the window","Lantern raised to the glass"]]},
+ {t:"She counts the seconds",m:"Dread",s:"Close-up",img:"m_window",line:"She counted under her breath. Too close. Far too close.",tip:"Stay on her face. The counting is the clock.",d:[["B3","Her face at the glass","Lips moving as she counts"],["B4","The ship near the rocks","White water all around"],["B5","Hand gripping the sill","She makes a choice"]]},
+ {t:"Father's old note by the stairs",m:"Tender",s:"Insert",img:"D1",line:"Pinned by the stairs was her father's note: light it by hand if you must.",tip:"Slow down. This beat carries the heart of the story.",d:[["B6","The note on the wall","Faded ink, rusted pin"],["B7","She takes it down","His handwriting, close"],["B8","She turns to the stairs","The climb begins"]]}]},
+{t:"Light for the ship",img:"D5",say:["The climb, the light, and the ship turning away.","Three beats that pay off everything before.","End on her, not the ship."],c:[
+ {t:"112 iron steps",m:"Tension",s:"Low angle",img:"D2",line:"One hundred and twelve iron steps, and she took every one.",tip:"Make the stairs feel endless. Sound does the work.",d:[["C0","Looking up the spiral","The climb seems endless"],["C1","Her shadow on the wall","The lantern swings"],["C2","A cracked window mid-climb","No time to stop"]]},
+ {t:"The lens catches her lantern",m:"Wonder",s:"Over the shoulder",img:"D3",line:"She held the lantern to the lens, and the glass caught fire with light.",tip:"The big moment. Let the light fill the frame.",d:[["C3","The lens blazes","Light breaks into rays"],["C4","From outside, the tower is lit","The storm can't hide it"],["C5","She hangs the lantern","Her hands are finally steady"]]},
+ {t:"The beam reaches the ship",m:"Calm",s:"Establishing",img:"D4",line:"The beam swept out across the water and found the ship.",tip:"Release the tension. Wide, slow, and quiet.",d:[["C6","The beam over the sea","The way is shown"],["C7","The ship turns away","Safe from the rocks"],["C8","Mara rests on the stairs","Fade toward dawn"]]}]}];
+let fi=-1,ci=-1,busy=0;const $=id=>document.getElementById(id);
+const tag=m=>`<span class="mood-tag mood-tag--${m.toLowerCase()}">${m}</span>`;
+let tw=0;function say(lines){const my=++tw,n=$('note');n.innerHTML='';let li=0,ch=0,p;const step=()=>{if(my!=tw)return;if(li>=lines.length){const c=n.querySelector('.caret');c&&c.remove();return}if(ch==0){p=document.createElement('p');p.className='director-panel__line';n.appendChild(p)}ch++;p.innerHTML=lines[li].slice(0,ch)+'<span class="caret"></span>';if(ch>=lines[li].length){p.textContent=lines[li];li++;ch=0;setTimeout(step,260)}else setTimeout(step,14)};step()}
+function think(txt,ms,done){busy=1;$('loadtxt').textContent=txt;$('loading').classList.remove('hidden');$('note').style.opacity=.4;setTimeout(()=>{$('loading').classList.add('hidden');$('note').style.opacity=1;busy=0;done()},ms)}
+function drawFrames(){$('frames').innerHTML=F.map((f,i)=>`<button class="frame-card${i==fi?' is-selected':' deal'}" style="animation-delay:${i*90}ms" data-f="${i}"><div class="frame-card__media"><img class="frame-card__img" src="${I(f.img)}" alt=""></div><div class="frame-card__body"><div class="frame-card__title">${f.t}</div></div></button>`).join('')}
+function drawPassage(){const f=F[fi<0?0:fi];$('passage').innerHTML=f.c.map((c,i)=>`<span class="passage-line${fi>=0&&i==ci?' is-highlighted':''}">${c.line}</span>`).join('')}
+function drawBeats(){if(fi<0)return;const f=F[fi];$('beatsSub').textContent=f.t;$('beats').innerHTML=f.c.map((c,i)=>`<button class="beat-card${i==ci?' is-selected':' deal'}" style="animation-delay:${i*90}ms" data-c="${i}"><div class="beat-card__media"><img class="beat-card__img" src="${I(c.img)}" alt=""></div><div class="beat-card__body"><div class="beat-card__title">${c.t}</div><div class="beat-card__meta"><span class="beat-card__shot">${c.s}</span>${tag(c.m)}</div></div></button>`).join('')}
+function drawSubs(){const c=F[fi].c[ci];$('subsSub').textContent=c.t;$('subs').innerHTML=c.d.map((d,i)=>`<div class="sub-card deal" style="animation-delay:${i*120}ms" data-s="${i}"><div class="sub-card__media"><img class="sub-card__img" src="${I(d[0])}" alt=""><span class="sub-card__num">${fi+1}.${ci+1}.${i+1}</span></div><div class="sub-card__body"><p class="sub-card__line">${d[1]}</p><p class="sub-card__line">${d[2]}</p></div></div>`).join('')}
+function focus(){$('stage').classList.toggle('focus-f',fi>=0);$('stage').classList.toggle('focus-b',ci>=0);$('backF').classList.toggle('hidden',fi<0);$('backB').classList.toggle('hidden',ci<0)}
+const go=id=>setTimeout(()=>$(id).scrollIntoView({behavior:'smooth',block:'start'}),80);
+function openFrame(i){fi=i;ci=-1;focus();glow('#e8a85a');drawFrames();drawPassage();$('subsWrap').classList.remove('is-open');think('Reading the scene…',650,()=>{drawBeats();$('beatsWrap').classList.add('is-open');say(F[i].say);go('stage')})}
+const GL={Dread:'#e68a98',Tension:'#ebb16a',Wonder:'#6fd0dc',Tender:'#e0a6bd',Calm:'#8ac2b1'};function glow(c){document.body.style.setProperty('--glow',c+'26');document.body.style.setProperty('--glow-strong',c+'99')}
+function openCard(i){ci=i;focus();glow(GL[F[fi].c[i].m]);drawBeats();drawPassage();$('subsWrap').classList.remove('is-open');const c=F[fi].c[i];think(`Breaking down “${c.t}”…`,800,()=>{drawSubs();$('subsWrap').classList.add('is-open');go('stage');say([`${c.t}: ${c.m.toLowerCase()}, played as a ${c.s.toLowerCase()}.`,c.tip,'Three shots below, in order.'])})}
+const ACT={tidy:['Tidying…',['I tidied the beat order.','No two beats in a row share a mood now.','The pacing reads cleaner.']],ask:['Thinking…',['One question before we go on.','Does Mara know the ship is in trouble, or only guess?','That changes how we play her face.']],write:['Writing…',['Draft written for this beat.','I kept your voice and the short sentences.','Have a read and tell me what to change.']]};
+document.addEventListener('click',e=>{if(busy)return;const b=e.target.closest('[data-f],[data-c],[data-act],[data-back]');if(!b)return;
+ if(b.dataset.f!==undefined&&+b.dataset.f==fi)b.dataset.back='f';else if(b.dataset.c!==undefined&&+b.dataset.c==ci)b.dataset.back='b';
+ if(b.dataset.back){if(b.dataset.back=='f'){fi=-1;ci=-1;$('beatsWrap').classList.remove('is-open');
+let si=0;function lb(i){const c=F[fi].c[ci];si=(i+3)%3;const d=c.d[si];$('lbImg').src=I(d[0]);$('lbCap').innerHTML=`<i>SHOT ${fi+1}.${ci+1}.${si+1} · ${c.s.toUpperCase()}</i><b>${d[1]}</b><span>${d[2]}</span>`;$('lb').classList.add('on')}
+document.addEventListener('click',e=>{const sc=e.target.closest('[data-s]');if(sc)lb(+sc.dataset.s)},true);
+$('lbN').onclick=()=>lb(si+1);$('lbP').onclick=()=>lb(si-1);$('lbX').onclick=()=>$('lb').classList.remove('on');
+$('lb').addEventListener('click',e=>{if(e.target.id=='lb')$('lb').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(!$('lb').classList.contains('on'))return;if(e.key=='Escape')$('lb').classList.remove('on');if(e.key=='ArrowRight')lb(si+1);if(e.key=='ArrowLeft')lb(si-1)});
+let tx=0;$('lb').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});$('lb').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>40)lb(si+(dx<0?1:-1))});
+(()=>{const cv=$('rain'),x=cv.getContext('2d');let W,H,D=[];const rs=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight;D=Array.from({length:Math.min(140,W/8)},()=>({x:Math.random()*W,y:Math.random()*H,l:8+Math.random()*16,v:6+Math.random()*8}))};rs();addEventListener('resize',rs);
+const f=()=>{x.clearRect(0,0,W,H);x.strokeStyle='rgba(170,200,220,.35)';x.lineWidth=1;x.beginPath();for(const d of D){x.moveTo(d.x,d.y);x.lineTo(d.x-d.l*.25,d.y+d.l);d.y+=d.v;d.x-=d.v*.25;if(d.y>H){d.y=-20;d.x=Math.random()*W*1.2}}x.stroke();requestAnimationFrame(f)};if(!matchMedia('(prefers-reduced-motion: reduce)').matches)f()})();
+drawFrames();drawPassage();say(['Pick another frame to break down.'])}else{ci=-1;drawBeats();drawPassage()}$('subsWrap').classList.remove('is-open');focus();return}
+ if(b.dataset.f!==undefined)return openFrame(+b.dataset.f);
+ if(b.dataset.c!==undefined)return openCard(+b.dataset.c);
+ const a=ACT[b.dataset.act];think(a[0],700,()=>say(a[1]))});
+
+let si=0;function lb(i){const c=F[fi].c[ci];si=(i+3)%3;const d=c.d[si];$('lbImg').src=I(d[0]);$('lbCap').innerHTML=`<i>SHOT ${fi+1}.${ci+1}.${si+1} · ${c.s.toUpperCase()}</i><b>${d[1]}</b><span>${d[2]}</span>`;$('lb').classList.add('on')}
+document.addEventListener('click',e=>{const sc=e.target.closest('[data-s]');if(sc)lb(+sc.dataset.s)},true);
+$('lbN').onclick=()=>lb(si+1);$('lbP').onclick=()=>lb(si-1);$('lbX').onclick=()=>$('lb').classList.remove('on');
+$('lb').addEventListener('click',e=>{if(e.target.id=='lb')$('lb').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(!$('lb').classList.contains('on'))return;if(e.key=='Escape')$('lb').classList.remove('on');if(e.key=='ArrowRight')lb(si+1);if(e.key=='ArrowLeft')lb(si-1)});
+let tx=0;$('lb').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});$('lb').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>40)lb(si+(dx<0?1:-1))});
+(()=>{const cv=$('rain'),x=cv.getContext('2d');let W,H,D=[];const rs=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight;D=Array.from({length:Math.min(140,W/8)},()=>({x:Math.random()*W,y:Math.random()*H,l:8+Math.random()*16,v:6+Math.random()*8}))};rs();addEventListener('resize',rs);
+const f=()=>{x.clearRect(0,0,W,H);x.strokeStyle='rgba(170,200,220,.35)';x.lineWidth=1;x.beginPath();for(const d of D){x.moveTo(d.x,d.y);x.lineTo(d.x-d.l*.25,d.y+d.l);d.y+=d.v;d.x-=d.v*.25;if(d.y>H){d.y=-20;d.x=Math.random()*W*1.2}}x.stroke();requestAnimationFrame(f)};if(!matchMedia('(prefers-reduced-motion: reduce)').matches)f()})();
+drawFrames();drawPassage();say(['Hi, I\'m the Director.','I break a story into frames, beats and shots.','Open a frame to start.']);
+</script></body></html>
